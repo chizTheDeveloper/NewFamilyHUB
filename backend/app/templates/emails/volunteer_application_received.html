@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Volunteer Application Received</title>
+</head>
+<body style="font-family: sans-serif; line-height: 1.6; color: #333;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px;
+                border: 1px solid #ddd; border-radius: 5px;">
+        <h2 style="color: #E77827;">Volunteer Application Received!</h2>
+        <p>Hi {{ first_name }},</p>
+        <p>Thank you for applying to volunteer as a <strong>{{ capacity }}</strong> at FamilyHUB Foundation. We’ve recorded your details:</p>
+        <ul>
+            <li><strong>Full Name:</strong> {{ full_name }}</li>
+            <li><strong>Phone:</strong> {{ phone }}</li>
+            <li><strong>City:</strong> {{ city }}</li>
+            <li><strong>LinkedIn:</strong> {{ linkedIn }}</li>
+            <li><strong>Previously Volunteered:</strong> {{ volunteered|capitalize }}</li>
+        </ul>
+        <p>Our team will review your application and contact you within 5–7 business days.</p>
+        <p>For questions, please reply to this email or reach us at <strong>fhubfoundation@gmail.com</strong>.</p>
+        <br>
+        <p>With gratitude,</p>
+        <p>The FamilyHUB Foundation Team</p>
+        <hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
+        <p style="font-size: 0.8em; color: #666;">This is an automated message; please do not reply to this address.</p>
+    </div>
+</body>
+</html>

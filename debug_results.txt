@@ -1,0 +1,3 @@
+Connected to database.
+Found 1 events.
+ID: 1, Title: New Event, Category/GalleryFlag: 0, Images: ["/assets/uploads/gallery/exp_ink.jpg", "/assets/uploads/gallery/express_crew.jpg"]

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>New Focus Group Registration</title></head>
+<body style="font-family:sans-serif; line-height:1.6; color:#333;">
+  <h2 style="color:#E77827;">New Focus Group Registration</h2>
+  <ul>
+    <li><strong>Name:</strong> {{ full_name }}</li>
+    <li><strong>Email:</strong> {{ email }}</li>
+    <li><strong>Phone:</strong> {{ phone }}</li>
+    <li><strong>Group:</strong> {{ selected_group }}</li>
+    <li><strong>Schedule:</strong>Every {{day}} at {{ time }}</li>
+    <li><strong>Submitted At:</strong> {{ sumitted_at.strftime('%B %d, %Y @ %H:%M') }}</li>
+  </ul>
+  <hr style="border:none; border-top:1px solid #ddd; margin:20px 0;">
+  <p style="font-size:0.8em; color:#666;">FamilyHUB Admin Notification</p>
+</body>
+</html>

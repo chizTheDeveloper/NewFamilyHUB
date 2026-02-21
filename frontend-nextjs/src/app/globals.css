@@ -1,0 +1,97 @@
+@import url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Line clamp utility for text truncation */
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Custom styles for What to Know page */
+.doc-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.doc-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+}
+
+/* Custom styles for Calendar page */
+.calendar-container {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding-top: 96.25%; /* 16:9 Aspect Ratio */
+  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+@media (max-width: 767px) {
+  .calendar-container {
+    padding-top: 166.25%; /* Adjusted for mobile */
+  }
+}
+
+.responsive-iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 8px;
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+/* Newsletter content styles */
+.newsletter-content h1 {
+  @apply text-3xl font-bold text-gray-900 mb-6 mt-8 first:mt-0;
+}
+
+.newsletter-content h2 {
+  @apply text-2xl font-bold text-gray-900 mb-4 mt-8;
+}
+
+.newsletter-content h3 {
+  @apply text-xl font-semibold text-gray-900 mb-3 mt-6;
+}
+
+.newsletter-content p {
+  @apply text-gray-700 leading-relaxed mb-4;
+}
+
+.newsletter-content ul {
+  @apply list-disc list-inside text-gray-700 mb-4 space-y-2;
+}
+
+.newsletter-content li {
+  @apply text-gray-700;
+}
+
+.newsletter-content strong {
+  @apply font-semibold text-gray-900;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Inter, system-ui, sans-serif;
+}

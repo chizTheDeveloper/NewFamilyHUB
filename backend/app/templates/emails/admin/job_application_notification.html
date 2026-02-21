@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>New Job Application</title></head>
+<body style="font-family:sans-serif; line-height:1.6; color:#333;">
+  <h2 style="color:#E77827;">New Job Application Received</h2>
+  <p>A candidate has applied for <strong>{{ application.job_title }}</strong>:</p>
+  <ul>
+    <li><strong>Name:</strong> {{ application.full_name }}</li>
+    <li><strong>Email:</strong> {{ application.email }}</li>
+    <li><strong>Applied At:</strong> {{ application.submitted_at.strftime('%B %d, %Y @ %H:%M') }}</li>
+  </ul>
+  <p>Their resume and cover letter are attached to this email.</p>
+  <hr style="border:none; border-top:1px solid #ddd; margin:20px 0;">
+  <p style="font-size:0.8em; color:#666;">FamilyHUB Admin Notification</p>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>New Join-Us Request</title></head>
+<body style="font-family:sans-serif; line-height:1.6; color:#333;">
+  <h2 style="color:#E77827;">New “Join Us” Request Received</h2>
+  <ul>
+    <li><strong>Name:</strong> {{ application.full_name }}</li>
+    <li><strong>Date Arrived:</strong> {{ application.date_arrived }}</li>
+    <li><strong>City:</strong> {{ application.city }}</li>
+    <li><strong>Submitted At:</strong> {{ application.created_at.strftime('%B %d, %Y @ %H:%M') }}</li>
+  </ul>
+  <hr style="border:none; border-top:1px solid #ddd; margin:20px 0;">
+  <p style="font-size:0.8em; color:#666;">FamilyHUB Admin Notification</p>
+</body>
+</html>
