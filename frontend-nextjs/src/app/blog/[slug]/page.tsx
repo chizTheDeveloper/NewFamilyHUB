@@ -37,12 +37,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export async function generateStaticParams() {
   try {
     const posts = await blogApiService.getPosts();
+
+    // Fallback if API returns empty or fails
+    if (!posts || posts.length === 0) {
+      return [
+        { slug: 'best-cities-in-canada-2025' },
+        { slug: 'navigating-healthcare-in-canada' }
+      ];
+    }
+
     return posts.map((post) => ({
       slug: post.slug,
     }));
   } catch (error) {
     console.error('Failed to generate static params for blog posts:', error);
-    return [];
+    return [
+      { slug: 'best-cities-in-canada-2025' },
+      { slug: 'navigating-healthcare-in-canada' }
+    ];
   }
 }
 
@@ -50,12 +62,12 @@ async function getBlogPostWithContent(slug: string): Promise<BlogPostWithContent
   try {
     // Step 1: Fetch post metadata from internal API
     const post = await blogApiService.getPostBySlug(slug);
-    
+
     // Step 2: Fetch full content from Blogger API using the blogger_post_url
     const content = post.blogger_post_url
       ? await bloggerApiService.getPostContent(post.blogger_post_url)
       : post.summary || '';
-    
+
     return {
       ...post,
       content
@@ -119,7 +131,7 @@ export default async function BlogPost({ params }: Props) {
               <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
                 {postWithContent.title}
               </h1>
-              
+
               <div className="flex flex-wrap items-center gap-4 text-gray-600 mb-6">
                 <div className="flex items-center">
                   <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -127,7 +139,7 @@ export default async function BlogPost({ params }: Props) {
                   </svg>
                   <span>By {postWithContent.author}</span>
                 </div>
-                
+
                 <div className="flex items-center">
                   <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />

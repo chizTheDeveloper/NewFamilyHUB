@@ -3,6 +3,8 @@ from flask import Blueprint, jsonify, request, current_app
 from flask_cors import cross_origin
 from werkzeug.utils import secure_filename
 from ..models import db, Admin, Event, Newsletter, Nugget, PageContent
+from ..extensions import bucket, limiter
+from ..firestore_service import firestore_service
 from datetime import datetime
 import json
 
@@ -10,30 +12,35 @@ admin_bp = Blueprint('admin_api', __name__, url_prefix='/api/admin')
 
 def save_file(file, subfolder=''):
     """
-    Saves a file to the frontend's public/assets/uploads directory.
-    Returns the public URL path (e.g., /assets/uploads/image.jpg).
+    Saves a file to Firebase Storage if available, otherwise local filesystem.
+    Returns the public URL path.
     """
     if not file:
         return ''
     
     filename = secure_filename(file.filename)
-    # Construct absolute path to frontend public assets
-    # Assuming backend/app/main/admin_routes.py -> go up 3 levels to familyhub-website -> frontend-nextjs/public/assets/uploads
-    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../frontend-nextjs/public/assets/uploads'))
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
+    if use_firestore and bucket:
+        # Upload to Firebase Storage
+        blob_path = f"{subfolder + '/' if subfolder else ''}{filename}"
+        blob = bucket.blob(blob_path)
+        blob.upload_from_file(file, content_type=file.content_type)
+        blob.make_public()
+        return blob.public_url
+    
+    # Fallback to local (development)
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../frontend-nextjs/public/assets/uploads'))
     if subfolder:
         base_dir = os.path.join(base_dir, subfolder)
-    
     os.makedirs(base_dir, exist_ok=True)
-    
     file_path = os.path.join(base_dir, filename)
     file.save(file_path)
-    
-    # Return the web-accessible path
     return f'/assets/uploads/{subfolder + "/" if subfolder else ""}{filename}'
 
 @admin_bp.route('/login', methods=['POST'])
 @cross_origin()
+@limiter.limit("5 per minute")
 def login():
     # Bypass DB check for specified reason
     return jsonify({
@@ -47,9 +54,19 @@ def login():
 def get_stats():
     """Get dashboard statistics"""
     try:
-        total_events = Event.query.count()
-        total_nuggets = Nugget.query.count()
-        total_resources = Newsletter.query.count()
+        use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
+        
+        if use_firestore:
+            # Firestore count is more expensive but we can use stream for now or just mock if needed
+            # For stats, we'll try to get counts if possible
+            total_events = len(list(firestore_service.get_all('events')))
+            total_nuggets = len(list(firestore_service.get_all('nuggets')))
+            total_resources = len(list(firestore_service.get_all('newsletters')))
+        else:
+            total_events = Event.query.count()
+            total_nuggets = Nugget.query.count()
+            total_resources = Newsletter.query.count()
+            
         total_donations = 4500 # Mock
 
         return jsonify({
@@ -66,17 +83,39 @@ def get_stats():
 @admin_bp.route('/events', methods=['GET'])
 @cross_origin()
 def list_events():
-    events = Event.query.order_by(Event.event_date.desc()).all()
-    events_data = [{
-        'id': e.id,
-        'title': e.title,
-        'date': e.event_date.strftime('%Y-%m-%d'),
-        'category': e.category,
-        'content': e.content,
-        'image': e.image,
-        'image_url': e.image_url,
-        'event_image_urls': e.event_image_urls
-    } for e in events]
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
+    
+    if use_firestore:
+        docs = firestore_service.get_all('events', order_by='event_date', descending=True)
+        events_data = []
+        for doc in docs:
+            e = doc.to_dict()
+            event_date = e.get('event_date')
+            if isinstance(event_date, str):
+                event_date = datetime.fromisoformat(event_date)
+            
+            events_data.append({
+                'id': doc.id,
+                'title': e.get('title'),
+                'date': event_date.strftime('%Y-%m-%d'),
+                'category': e.get('category'),
+                'content': e.get('content'),
+                'image': e.get('image'),
+                'image_url': e.get('image_url'),
+                'event_image_urls': e.get('event_image_urls')
+            })
+    else:
+        events = Event.query.order_by(Event.event_date.desc()).all()
+        events_data = [{
+            'id': e.id,
+            'title': e.title,
+            'date': e.event_date.strftime('%Y-%m-%d'),
+            'category': e.category,
+            'content': e.content,
+            'image': e.image,
+            'image_url': e.image_url,
+            'event_image_urls': e.event_image_urls
+        } for e in events]
     return jsonify(events_data)
 
 @admin_bp.route('/events', methods=['POST'])
@@ -220,12 +259,22 @@ def update_event(id):
 @admin_bp.route('/blogs', methods=['GET'])
 @cross_origin()
 def list_blogs():
-    blogs = Nugget.query.order_by(Nugget.id.desc()).all()
-    blogs_data = [{
-        'id': b.id,
-        'title': b.title,
-        'content': b.content
-    } for b in blogs]
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
+    
+    if use_firestore:
+        docs = firestore_service.get_all('nuggets', order_by='id', descending=True)
+        blogs_data = [{
+            'id': doc.id,
+            'title': b.get('title'),
+            'content': b.get('content')
+        } for doc in docs for b in [doc.to_dict()]]
+    else:
+        blogs = Nugget.query.order_by(Nugget.id.desc()).all()
+        blogs_data = [{
+            'id': b.id,
+            'title': b.title,
+            'content': b.content
+        } for b in blogs]
     return jsonify(blogs_data)
 
 @admin_bp.route('/blogs', methods=['POST'])
@@ -293,15 +342,28 @@ def update_blog(id):
 @admin_bp.route('/newsletters', methods=['GET'])
 @cross_origin()
 def list_newsletters():
-    newsletters = Newsletter.query.order_by(Newsletter.edition.desc()).all()
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
+    
     data = []
-    for n in newsletters:
-        data.append({
-            'id': n.id,
-            'title': n.title or 'Untitled',
-            'edition': n.edition,
-            'file_type': n.file_type.value if n.file_type else 'pdf'
-        })
+    if use_firestore:
+        docs = firestore_service.get_all('newsletters', order_by='edition', descending=True)
+        for doc in docs:
+            n = doc.to_dict()
+            data.append({
+                'id': doc.id,
+                'title': n.get('title') or 'Untitled',
+                'edition': n.get('edition'),
+                'file_type': n.get('file_type', 'pdf')
+            })
+    else:
+        newsletters = Newsletter.query.order_by(Newsletter.edition.desc()).all()
+        for n in newsletters:
+            data.append({
+                'id': n.id,
+                'title': n.title or 'Untitled',
+                'edition': n.edition,
+                'file_type': n.file_type.value if n.file_type else 'pdf'
+            })
     return jsonify(data)
 
 @admin_bp.route('/newsletters', methods=['POST'])

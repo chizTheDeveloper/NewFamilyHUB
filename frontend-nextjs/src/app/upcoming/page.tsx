@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import EventCard from '@/components/EventCard';
 import FeaturedEvent from '@/components/FeaturedEvent';
-import { Event } from '@/app/api/events/route';
+import { type Event } from '@/lib/api';
 
 export default function UpcomingEventsPage() {
   const [featuredEvent, setFeaturedEvent] = useState<Event | null>(null);
@@ -119,14 +119,14 @@ export default function UpcomingEventsPage() {
       {/* Featured Event Section */}
       {featuredEvent && (
         <FeaturedEvent
-          id={featuredEvent.id}
+          id={String(featuredEvent.id)}
           title={featuredEvent.title}
           date={featuredEvent.date}
           endDate={featuredEvent.endDate}
-          location={featuredEvent.location}
-          summary={featuredEvent.summary}
-          posterUrl={featuredEvent.posterUrl}
-          registrationUrl={featuredEvent.registrationUrl}
+          location={featuredEvent.location || ''}
+          summary={featuredEvent.summary || ''}
+          posterUrl={featuredEvent.posterUrl || featuredEvent.image}
+          registrationUrl={featuredEvent.registrationUrl || ''}
         />
       )}
 
@@ -148,14 +148,14 @@ export default function UpcomingEventsPage() {
               {otherEvents.map((event) => (
                 <EventCard
                   key={event.id}
-                  id={event.id}
+                  id={String(event.id)}
                   title={event.title}
                   date={event.date}
                   endDate={event.endDate}
-                  location={event.location}
-                  summary={event.summary}
-                  posterUrl={event.posterUrl}
-                  registrationUrl={event.registrationUrl}
+                  location={event.location || ''}
+                  summary={event.summary || ''}
+                  posterUrl={event.posterUrl || event.image}
+                  registrationUrl={event.registrationUrl || ''}
                 />
               ))}
             </div>

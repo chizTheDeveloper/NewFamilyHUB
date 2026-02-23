@@ -8,11 +8,12 @@ from ..utils import strip_tags, ordinal, allowed_file
 from datetime import datetime
 from werkzeug.utils import secure_filename
 from flask_mail import Message
-from ..extensions import mail, bucket
+from ..extensions import mail, bucket, limiter
 from ..tasks import enqueue_email_task
 from dotenv import find_dotenv, load_dotenv
 from threading import Thread
 from app.email_helpers import send_job_application_email_logic, send_volunteer_email_logic, send_contact_us_email_logic
+from ..firestore_service import firestore_service
 
 dotenv_path = find_dotenv()
 load_dotenv(dotenv_path)
@@ -32,12 +33,14 @@ def _send_async(fn, *args):
 
 @api_bp.route('/health')
 @cross_origin()
+@limiter.limit("100 per minute")
 def health_check():
     """Health check endpoint"""
     return jsonify({"status": "healthy", "message": "FamilyHUB API is running"})
 
 @api_bp.route('/site-info')
 @cross_origin()
+@limiter.limit("60 per minute")
 def site_info():
     """Get basic site information"""
     return jsonify({
@@ -56,6 +59,7 @@ def send_job_application_email():
 
 @api_bp.route('/submit-job-application', methods=['POST'])
 @cross_origin()
+@limiter.limit("5 per minute")
 def submit_job_application():
     """Submit job application"""
     try:
@@ -94,24 +98,38 @@ def submit_job_application():
             )
         
         # Save application data to DB
-        application = CareerApplication(
-            full_name=full_name,
-            email=email,
-            phone_number=phone_number,
-            cover_letter_path=cover_letter_path,
-            resume_path=resume_path,
-            job_title=job_title
-        )
+        use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
         
-        db.session.add(application)
-        db.session.commit()
+        if use_firestore:
+            application_data = {
+                'full_name': full_name,
+                'email': email,
+                'phone_number': phone_number,
+                'cover_letter_path': cover_letter_path,
+                'resume_path': resume_path,
+                'job_title': job_title,
+                'submitted_at': datetime.utcnow()
+            }
+            application_id = firestore_service.add_document('career_applications', application_data)
+        else:
+            application = CareerApplication(
+                full_name=full_name,
+                email=email,
+                phone_number=phone_number,
+                cover_letter_path=cover_letter_path,
+                resume_path=resume_path,
+                job_title=job_title
+            )
+            db.session.add(application)
+            db.session.commit()
+            application_id = application.id
         
         # Send confirmation email
-        _send_async(send_job_application_email_logic, application.id)
+        _send_async(send_job_application_email_logic, application_id)
         
         return jsonify({
             'message': f'Thank you {full_name}! We\'ve received your application and emailed you a confirmation.',
-            'application_id': application.id
+            'application_id': application_id
         }), 200
         
     except Exception as e:
@@ -121,28 +139,51 @@ def submit_job_application():
 @cross_origin()
 def get_events():
     """Get upcoming events"""
-    rows = Event.query.order_by(Event.event_date.desc()).all()
-    processed = []
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
-    for event in rows:
-        # Determine if event is upcoming or past
-        is_upcoming = event.event_date.date() >= datetime.now().date()
-        
-        # Clean up content
-        clean_content = strip_tags(event.content) if event.content else ""
-        
-        processed.append({
-            'id': event.id,
-            'title': event.title,
-            'content': clean_content,
-            'event_date': event.event_date.strftime('%Y-%m-%d'),
-            'event_time': event.event_date.strftime('%H:%M'),
-            'location': 'FamilyHUB Foundation',
-            'is_upcoming': is_upcoming,
-            'image': event.image,
-            'formatted_date': event.event_date.strftime('%B %d, %Y'),
-            'day_ordinal': ordinal(event.event_date.day)
-        })
+    if use_firestore:
+        docs = firestore_service.get_all('events', order_by='event_date', descending=True)
+        processed = []
+        for doc in docs:
+            event = doc.to_dict()
+            # event_date in Firestore is a datetime object
+            event_date = event.get('event_date')
+            if isinstance(event_date, str):
+                 event_date = datetime.fromisoformat(event_date)
+            
+            is_upcoming = event_date.date() >= datetime.now().date()
+            clean_content = strip_tags(event.get('content', ""))
+            
+            processed.append({
+                'id': doc.id,
+                'title': event.get('title'),
+                'content': clean_content,
+                'event_date': event_date.strftime('%Y-%m-%d'),
+                'event_time': event_date.strftime('%H:%M'),
+                'location': 'FamilyHUB Foundation',
+                'is_upcoming': is_upcoming,
+                'image': event.get('image'),
+                'formatted_date': event_date.strftime('%B %d, %Y'),
+                'day_ordinal': ordinal(event_date.day)
+            })
+    else:
+        rows = Event.query.order_by(Event.event_date.desc()).all()
+        processed = []
+        for event in rows:
+            is_upcoming = event.event_date.date() >= datetime.now().date()
+            clean_content = strip_tags(event.content) if event.content else ""
+            processed.append({
+                'id': event.id,
+                'title': event.title,
+                'content': clean_content,
+                'event_date': event.event_date.strftime('%Y-%m-%d'),
+                'event_time': event.event_date.strftime('%H:%M'),
+                'location': 'FamilyHUB Foundation',
+                'is_upcoming': is_upcoming,
+                'image': event.image,
+                'formatted_date': event.event_date.strftime('%B %d, %Y'),
+                'day_ordinal': ordinal(event.event_date.day)
+            })
     
     return jsonify({
         'events': processed,
@@ -203,38 +244,66 @@ def get_event_images(id):
 @cross_origin()
 def get_newsletters():
     """Get latest newsletters"""
-    records = (
-        Newsletter.query
-        .order_by(Newsletter.edition.desc())
-        .limit(10)
-        .all()
-    )
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
-    items = []
-    for nl in records:
-        # Edition display: "YYYY-MM" → "Month 'YY"
-        try:
-            dt = datetime.strptime(nl.edition, "%Y-%m")
-            display_date = dt.strftime("%B '%y")
-        except Exception:
-            display_date = nl.edition
-        
-        # Thumbnail: placeholder for PDF, otherwise use image_url
-        if nl.file_type is FileTypeEnum.PDF:
-            thumb = "/api/static/images/pdf-placeholder.jpg"
-        else:
-            thumb = nl.image_url
-        
-        items.append({
-            'id': nl.id,
-            'title': nl.title,
-            'edition': nl.edition,
-            'display_date': display_date,
-            'thumbnail': thumb,
-            'description': nl.description,
-            'file_type': nl.file_type.value if nl.file_type else 'unknown',
-            'url': nl.image_url if nl.image_url else None
-        })
+    if use_firestore:
+        docs = firestore_service.get_all('newsletters', order_by='edition', descending=True, limit=10)
+        items = []
+        for doc in docs:
+            nl = doc.to_dict()
+            edition = nl.get('edition', '')
+            try:
+                dt = datetime.strptime(edition, "%Y-%m")
+                display_date = dt.strftime("%B '%y")
+            except Exception:
+                display_date = edition
+            
+            file_type = nl.get('file_type', 'pdf')
+            if file_type == 'FileTypeEnum.PDF' or file_type == 'pdf':
+                thumb = "/api/static/images/pdf-placeholder.jpg"
+            else:
+                thumb = nl.get('image_url')
+            
+            items.append({
+                'id': doc.id,
+                'title': nl.get('title'),
+                'edition': edition,
+                'display_date': display_date,
+                'thumbnail': thumb,
+                'description': nl.get('description'),
+                'file_type': file_type,
+                'url': nl.get('image_url')
+            })
+    else:
+        records = (
+            Newsletter.query
+            .order_by(Newsletter.edition.desc())
+            .limit(10)
+            .all()
+        )
+        items = []
+        for nl in records:
+            try:
+                dt = datetime.strptime(nl.edition, "%Y-%m")
+                display_date = dt.strftime("%B '%y")
+            except Exception:
+                display_date = nl.edition
+            
+            if nl.file_type is FileTypeEnum.PDF:
+                thumb = "/api/static/images/pdf-placeholder.jpg"
+            else:
+                thumb = nl.image_url
+            
+            items.append({
+                'id': nl.id,
+                'title': nl.title,
+                'edition': nl.edition,
+                'display_date': display_date,
+                'thumbnail': thumb,
+                'description': nl.description,
+                'file_type': nl.file_type.value if nl.file_type else 'unknown',
+                'url': nl.image_url if nl.image_url else None
+            })
     
     return jsonify({
         'newsletters': items,
@@ -245,30 +314,50 @@ def get_newsletters():
 @cross_origin()
 def get_nuggets():
     """Get expressive ink nuggets"""
-    raw = Nugget.query.order_by(Nugget.id.desc()).all()
-    nuggets = []
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
-    for n in raw:
-        # Clean up image path and fallback if missing
-        img = n.image_url
-        if not img:
-            img = 'https://firebasestorage.googleapis.com/v0/b/familyhubfoundation-d3220.firebasestorage.app/o/Events%2Ffhub.jpg?alt=media&token=eeeacaa7-09a7-4d4a-bc7c-567bba285f77'
-        
-        # Strip HTML tags and truncate
-        full = strip_tags(n.content)
-        if len(full) > 120:
-            short = full[:120] + '...'
-        else:
-            short = full
-        
-        nuggets.append({
-            'id': n.id,
-            'title': n.title,
-            'image': img,
-            'full_content': full,
-            'truncated': short,
-            'content': n.content  # Include original HTML content
-        })
+    if use_firestore:
+        docs = firestore_service.get_all('nuggets', order_by='id', descending=True)
+        nuggets = []
+        for doc in docs:
+            n = doc.to_dict()
+            img = n.get('image_url')
+            if not img:
+                img = 'https://firebasestorage.googleapis.com/v0/b/familyhubfoundation-d3220.firebasestorage.app/o/Events%2Ffhub.jpg?alt=media&token=eeeacaa7-09a7-4d4a-bc7c-567bba285f77'
+            
+            full = strip_tags(n.get('content', ""))
+            short = (full[:120] + '...') if len(full) > 120 else full
+            
+            nuggets.append({
+                'id': doc.id,
+                'title': n.get('title'),
+                'image': img,
+                'full_content': full,
+                'truncated': short,
+                'content': n.get('content')
+            })
+    else:
+        raw = Nugget.query.order_by(Nugget.id.desc()).all()
+        nuggets = []
+        for n in raw:
+            img = n.image_url
+            if not img:
+                img = 'https://firebasestorage.googleapis.com/v0/b/familyhubfoundation-d3220.firebasestorage.app/o/Events%2Ffhub.jpg?alt=media&token=eeeacaa7-09a7-4d4a-bc7c-567bba285f77'
+            
+            full = strip_tags(n.content)
+            if len(full) > 120:
+                short = full[:120] + '...'
+            else:
+                short = full
+            
+            nuggets.append({
+                'id': n.id,
+                'title': n.title,
+                'image': img,
+                'full_content': full,
+                'truncated': short,
+                'content': n.content
+            })
     
     return jsonify({
         'nuggets': nuggets,
@@ -279,16 +368,28 @@ def get_nuggets():
 @cross_origin()
 def get_focus_groups():
     """Get available focus groups"""
-    groups = FocusGroup.query.all()
-
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
+    
     group_data = []
-    for group in groups:
-        group_data.append({
-            'id': group.id,
-            'name': group.name,
-            'description': group.description,
-            'available_times': group.available_times or {}
-        })
+    if use_firestore:
+        docs = firestore_service.get_all('focus_groups')
+        for doc in docs:
+            group = doc.to_dict()
+            group_data.append({
+                'id': doc.id,
+                'name': group.get('name'),
+                'description': group.get('description'),
+                'available_times': group.get('available_times', {})
+            })
+    else:
+        groups = FocusGroup.query.all()
+        for group in groups:
+            group_data.append({
+                'id': group.id,
+                'name': group.name,
+                'description': group.description,
+                'available_times': group.available_times or {}
+            })
 
     return jsonify({
         'groups': group_data,
@@ -297,6 +398,7 @@ def get_focus_groups():
 
 @api_bp.route('/focus-group', methods=['POST'])
 @cross_origin()
+@limiter.limit("5 per minute")
 def submit_focus_group():
     """Submit focus group registration"""
     try:
@@ -310,22 +412,37 @@ def submit_focus_group():
         time_val = parts[1] if len(parts) > 1 else ''
 
         # Create new focus group subscriber
-        subscriber = FocusGroupSubscriber(
-            email=data.get('email'),
-            first_name=data.get('first_name'),
-            last_name=data.get('last_name'),
-            phone=data.get('phone'),
-            focus_group_id=data.get('focus_group_id'),
-            attendance_day=day,
-            attendance_time=time_val
-        )
-
-        db.session.add(subscriber)
-        db.session.commit()
+        use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
+        
+        if use_firestore:
+            subscriber_data = {
+                'email': data.get('email'),
+                'first_name': data.get('first_name'),
+                'last_name': data.get('last_name'),
+                'phone': data.get('phone'),
+                'focus_group_id': data.get('focus_group_id'),
+                'attendance_day': day,
+                'attendance_time': time_val,
+                'subscription_date': datetime.utcnow()
+            }
+            subscriber_id = firestore_service.add_document('focus_group_subscribers', subscriber_data)
+        else:
+            subscriber = FocusGroupSubscriber(
+                email=data.get('email'),
+                first_name=data.get('first_name'),
+                last_name=data.get('last_name'),
+                phone=data.get('phone'),
+                focus_group_id=data.get('focus_group_id'),
+                attendance_day=day,
+                attendance_time=time_val
+            )
+            db.session.add(subscriber)
+            db.session.commit()
+            subscriber_id = subscriber.id
 
         return jsonify({
             'message': 'Registration submitted successfully!',
-            'id': subscriber.id
+            'id': subscriber_id
         }), 201
 
     except Exception as e:
@@ -336,24 +453,46 @@ def submit_focus_group():
 @cross_origin()
 def get_page_content(page_name):
     """Get content for a specific dynamic page"""
-    page = PageContent.query.filter_by(page_name=page_name).first()
+    use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
-    if not page:
-        # Return default structure if not found (or 404 if prefer strict)
+    page_data = None
+    if use_firestore:
+        # Search in 'page_content' collection where page_name matches
+        # firestore_service.get_all returns a stream, we filter manually or could add query support
+        # For simplicity, we filter manually as the number of pages is small
+        docs = firestore_service.get_all('page_content')
+        for doc in docs:
+            data = doc.to_dict()
+            if data.get('page_name') == page_name:
+                page_data = {
+                    'page_name': data.get('page_name'),
+                    'title': data.get('title'),
+                    'content': data.get('content'),
+                    'attachments': data.get('attachments', []),
+                    'structured_data': data.get('structured_data', [])
+                }
+                break
+    else:
+        page = PageContent.query.filter_by(page_name=page_name).first()
+        if page:
+            page_data = {
+                'page_name': page.page_name,
+                'title': page.title,
+                'content': page.content,
+                'attachments': page.attachments or [],
+                'structured_data': page.structured_data or []
+            }
+    
+    if not page_data:
         return jsonify({
             'page_name': page_name,
             'title': page_name.replace('-', ' ').title(),
             'content': '',
-            'attachments': []
+            'attachments': [],
+            'structured_data': []
         })
     
-    return jsonify({
-        'page_name': page.page_name,
-        'title': page.title,
-        'content': page.content,
-        'attachments': page.attachments or [],
-        'structured_data': page.structured_data or []
-    })
+    return jsonify(page_data)
 
 @api_bp.route('/admin/focus-group-subscribers')
 @cross_origin()

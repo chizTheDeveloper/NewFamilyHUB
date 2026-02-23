@@ -32,7 +32,7 @@ export default function AdminCareers() {
 
     const fetchCareersData = async () => {
         try {
-            const res = await fetch('http://localhost:5000/api/pages/careers');
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/pages/careers`);
             if (res.ok) {
                 const content = await res.json();
                 setPageContent(content);
@@ -77,7 +77,7 @@ export default function AdminCareers() {
 
     const updatePageContent = async (newData: CareersData) => {
         try {
-            const res = await fetch('http://localhost:5000/api/pages/careers', {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/pages/careers`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

@@ -7,10 +7,17 @@ export const metadata = {
   description: 'Register for our focus groups.',
 };
 
-export const revalidate = 0; // Dynamic
+
 
 export default async function FocusGroupPage() {
-  const groups = await apiService.getFocusGroups();
+  let groups: any[] = [];
+  try {
+    groups = await apiService.getFocusGroups();
+  } catch (error) {
+    console.error('Failed to fetch focus groups:', error);
+    // Use an empty array or some default groups as fallback
+    groups = [];
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">

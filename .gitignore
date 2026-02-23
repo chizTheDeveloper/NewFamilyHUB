@@ -179,3 +179,8 @@ app/static/events/*.mp4
 db
 app/static/uploads
 app/familyhubfoundation-firebase.json
+backend/firebase-key.json
+*.json
+!package.json
+!tsconfig.json
+!next.config.json

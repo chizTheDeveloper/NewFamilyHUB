@@ -10,8 +10,7 @@ export const metadata: Metadata = {
   description: "Browse photos from The FamilyHUB Foundation's events and see our community in action.",
 };
 
-// This page uses SSG with revalidation for optimal SEO and performance
-export const revalidate = 1800; // Revalidate every 30 minutes
+// This page uses SSG for optimal SEO and performance
 
 async function getGalleryData(): Promise<{ gallery_data: Record<string, GalleryEvent>; total_events: number }> {
   try {

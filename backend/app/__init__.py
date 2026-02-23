@@ -21,6 +21,8 @@ def create_app():
     db.init_app(app)
     migrate.init_app(app, db)
     mail.init_app(app)
+    from .extensions import limiter
+    limiter.init_app(app)
 
     # register the API blueprint
     app.register_blueprint(api_bp)

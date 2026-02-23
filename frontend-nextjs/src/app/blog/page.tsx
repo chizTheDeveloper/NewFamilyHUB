@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 // This page uses SSG for optimal SEO and performance
-export const revalidate = 3600; // Revalidate every hour
+ // Revalidate every hour
 
 async function getBlogPosts(): Promise<BlogPost[]> {
   try {

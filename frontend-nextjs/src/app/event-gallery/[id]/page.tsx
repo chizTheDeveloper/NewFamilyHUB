@@ -37,8 +37,34 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-// This page uses SSG with revalidation for optimal SEO and performance
-export const revalidate = 3600; // Revalidate every hour
+
+export async function generateStaticParams() {
+  try {
+    const response = await apiService.getGallery();
+    if (!response || !response.gallery_data) {
+      return [
+        { id: '1' },
+        { id: '2' }
+      ];
+    }
+    const eventIds = Object.keys(response.gallery_data);
+    if (eventIds.length === 0) {
+      return [
+        { id: '1' },
+        { id: '2' }
+      ];
+    }
+    return eventIds.map((id) => ({
+      id: id,
+    }));
+  } catch (error) {
+    console.error('Failed to generate static params for gallery:', error);
+    return [
+      { id: '1' },
+      { id: '2' }
+    ];
+  }
+}
 
 async function getEventImages(id: number) {
   try {

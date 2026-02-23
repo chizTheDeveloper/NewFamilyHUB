@@ -9,8 +9,7 @@ export const metadata: Metadata = {
   description: "The FamilyHUB Foundation - Supporting immigrant families in finding stability in Canada",
 };
 
-// This page uses SSG with revalidation for optimal SEO and performance
-export const revalidate = 3600; // Revalidate every hour
+// This page uses static generation for optimal SEO and performance
 
 async function getSiteInfo(): Promise<SiteInfo | null> {
   try {

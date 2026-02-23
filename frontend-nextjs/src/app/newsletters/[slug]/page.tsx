@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Calendar, Tag, ArrowLeft, Mail } from 'lucide-react';
-import { NewsletterDetail } from '@/app/api/newsletters/[slug]/route';
+import { type NewsletterDetail } from '@/lib/api';
 import ShareButton from '@/components/ShareButton';
 
 interface NewsletterPageProps {
@@ -14,11 +14,8 @@ interface NewsletterPageProps {
 async function getNewsletter(slug: string): Promise<NewsletterDetail | null> {
   try {
     // In production, this would be the full URL
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3001';
-    const response = await fetch(`${baseUrl}/api/newsletters/${slug}`, {
-      // Revalidate every hour
-      next: { revalidate: 3600 }
-    });
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    const response = await fetch(`${baseUrl}/newsletters/${slug}`);
 
     if (!response.ok) {
       return null;
@@ -76,7 +73,7 @@ export default async function NewsletterPage({ params }: NewsletterPageProps) {
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Newsletters
             </Link>
-            
+
             <ShareButton
               title={newsletter.title}
               text="Check out this newsletter from FamilyHUB Foundation"
@@ -114,7 +111,7 @@ export default async function NewsletterPage({ params }: NewsletterPageProps) {
 
             {/* Newsletter Body */}
             <div className="bg-white rounded-xl shadow-lg p-8 mb-8">
-              <div 
+              <div
                 className="prose prose-lg max-w-none prose-headings:text-gray-900 prose-headings:font-bold prose-p:text-gray-700 prose-p:leading-relaxed prose-ul:text-gray-700 prose-li:text-gray-700 prose-strong:text-gray-900"
                 dangerouslySetInnerHTML={{ __html: newsletter.contentHtml }}
               />
@@ -145,33 +142,37 @@ export default async function NewsletterPage({ params }: NewsletterPageProps) {
   );
 }
 
-// Generate static paths for all newsletters
-export async function generateStaticPaths() {
+// Generate static params for all newsletters
+export async function generateStaticParams() {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3001';
-    const response = await fetch(`${baseUrl}/api/newsletters`);
-    
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://familyhub-api-811592056105.us-central1.run.app';
+    const response = await fetch(`${baseUrl}/newsletters`);
+
     if (!response.ok) {
-      return {
-        paths: [],
-        fallback: 'blocking'
-      };
+      console.error('Failed to fetch newsletters for static params');
+      return [];
     }
 
-    const newsletters = await response.json();
-    const paths = newsletters.map((newsletter: any) => ({
-      params: { slug: newsletter.slug }
-    }));
+    const data = await response.json();
+    const newsletters = data.newsletters || [];
 
-    return {
-      paths,
-      fallback: 'blocking'
-    };
+    // Fallback slugs if API returns empty but we want some routes
+    if (newsletters.length === 0) {
+      return [
+        { slug: 'welcome-to-familyhub' },
+        { slug: 'community-updates' }
+      ];
+    }
+
+    return newsletters.map((newsletter: any) => ({
+      slug: newsletter.slug || newsletter.id.toString()
+    }));
   } catch (error) {
-    console.error('Error generating static paths:', error);
-    return {
-      paths: [],
-      fallback: 'blocking'
-    };
+    console.error('Error generating static params for newsletters:', error);
+    // Return minimum fallback paths to satisfy Next.js build
+    return [
+      { slug: 'welcome-to-familyhub' },
+      { slug: 'community-updates' }
+    ];
   }
 }

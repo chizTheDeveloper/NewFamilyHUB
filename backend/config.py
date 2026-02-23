@@ -25,4 +25,5 @@ class Config:
     MAIL_USERNAME = EMAIL
     MAIL_PASSWORD = PASSWORD
     MAIL_DEFAULT_SENDER = ('FamilyHub Foundation', EMAIL)
+    USE_FIRESTORE = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
