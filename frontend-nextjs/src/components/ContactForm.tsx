@@ -1,14 +1,18 @@
 'use client';
 
-import { useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect } from 'react';
 import { clientApiService } from '@/lib/api';
 import { isValidEmail, isValidPhone } from '@/lib/utils';
 
 export default function ContactForm() {
-  const searchParams = useSearchParams();
-  const formType = searchParams.get('form_type') || 'contact';
-  
+  const [formType, setFormType] = useState('contact');
+
+  useEffect(() => {
+    // Client-side only URL parsing to avoid useSearchParams build issues
+    const params = new URLSearchParams(window.location.search);
+    setFormType(params.get('form_type') || 'contact');
+  }, []);
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -16,12 +20,13 @@ export default function ContactForm() {
     subject: '',
     message: ''
   });
-  
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const validateForm = () => {
+
     const newErrors: Record<string, string> = {};
 
     if (!formData.name.trim()) {
@@ -52,7 +57,7 @@ export default function ContactForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!validateForm()) {
       return;
     }
@@ -62,7 +67,7 @@ export default function ContactForm() {
 
     try {
       let response;
-      
+
       if (formType === 'volunteer') {
         response = await clientApiService.submitVolunteerForm(formData);
       } else if (formType === 'join-us') {
@@ -95,7 +100,7 @@ export default function ContactForm() {
       ...prev,
       [name]: value
     }));
-    
+
     // Clear error when user starts typing
     if (errors[name]) {
       setErrors(prev => ({
@@ -226,9 +231,8 @@ export default function ContactForm() {
                       name="name"
                       value={formData.name}
                       onChange={handleInputChange}
-                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${
-                        errors.name ? 'border-red-500' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${errors.name ? 'border-red-500' : 'border-gray-300'
+                        }`}
                       placeholder="Enter your full name"
                     />
                     {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name}</p>}
@@ -244,9 +248,8 @@ export default function ContactForm() {
                       name="email"
                       value={formData.email}
                       onChange={handleInputChange}
-                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${
-                        errors.email ? 'border-red-500' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${errors.email ? 'border-red-500' : 'border-gray-300'
+                        }`}
                       placeholder="Enter your email address"
                     />
                     {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email}</p>}
@@ -262,9 +265,8 @@ export default function ContactForm() {
                       name="phone"
                       value={formData.phone}
                       onChange={handleInputChange}
-                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${
-                        errors.phone ? 'border-red-500' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${errors.phone ? 'border-red-500' : 'border-gray-300'
+                        }`}
                       placeholder="Enter your phone number"
                     />
                     {errors.phone && <p className="mt-1 text-sm text-red-600">{errors.phone}</p>}
@@ -280,9 +282,8 @@ export default function ContactForm() {
                       name="subject"
                       value={formData.subject}
                       onChange={handleInputChange}
-                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${
-                        errors.subject ? 'border-red-500' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${errors.subject ? 'border-red-500' : 'border-gray-300'
+                        }`}
                       placeholder="Enter the subject"
                     />
                     {errors.subject && <p className="mt-1 text-sm text-red-600">{errors.subject}</p>}
@@ -298,9 +299,8 @@ export default function ContactForm() {
                       rows={6}
                       value={formData.message}
                       onChange={handleInputChange}
-                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${
-                        errors.message ? 'border-red-500' : 'border-gray-300'
-                      }`}
+                      className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent ${errors.message ? 'border-red-500' : 'border-gray-300'
+                        }`}
                       placeholder="Enter your message"
                     />
                     {errors.message && <p className="mt-1 text-sm text-red-600">{errors.message}</p>}

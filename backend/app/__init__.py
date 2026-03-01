@@ -15,7 +15,15 @@ def create_app():
     app.config.from_object("config.Config")
 
     # Enable CORS for all routes
-    CORS(app, origins=["http://localhost:3000", "http://localhost:5173"])
+    CORS(app, origins=[
+        "http://localhost:3000", 
+        "http://localhost:3001",
+        "http://localhost:3002",
+        "http://localhost:5173",
+        "https://familyhub-76918.web.app",
+        "https://familyhub-76918.firebaseapp.com",
+        "https://familyhubfoundation.org"
+    ], methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allow_headers=['Content-Type', 'Authorization'])
 
     # initialize extensions
     db.init_app(app)

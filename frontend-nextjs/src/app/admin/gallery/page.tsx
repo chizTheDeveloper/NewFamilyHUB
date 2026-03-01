@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 
 interface Event {
-    id: number;
+    id: string; // Live site uses Firestore string IDs
     title: string;
     date: string;
     category: number;
@@ -17,6 +17,8 @@ export default function AdminGallery() {
     const [galleries, setGalleries] = useState<Event[]>([]);
     const [loading, setLoading] = useState(true);
     const [showModal, setShowModal] = useState(false);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [itemToDelete, setItemToDelete] = useState<string | null>(null);
 
     // Form States
     const [title, setTitle] = useState('');
@@ -25,13 +27,14 @@ export default function AdminGallery() {
     const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
     const [currentThumbnail, setCurrentThumbnail] = useState<string | null>(null);
     const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
-    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
     const [existingImages, setExistingImages] = useState<string[]>([]);
     const [imagesToRemove, setImagesToRemove] = useState<string[]>([]);
+    const [submitting, setSubmitting] = useState(false);
 
     const fetchGalleries = async () => {
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/events`);
+            const res = await fetch('/api/admin/events');
             if (res.ok) {
                 const data: Event[] = await res.json();
                 // Filter for category 1 (Gallery items)
@@ -49,25 +52,39 @@ export default function AdminGallery() {
         fetchGalleries();
     }, []);
 
-    const handleDelete = async (id: number) => {
-        if (!confirm('Are you sure you want to delete this gallery? This cannot be undone.')) return;
+    const handleDelete = async (id: string) => {
+        setItemToDelete(id);
+        setShowDeleteConfirm(true);
+    };
+
+    const confirmDelete = async () => {
+        if (!itemToDelete) return;
 
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/events/${id}`, {
+            const url = `/api/admin/events/${itemToDelete}`;
+            const res = await fetch(url, {
                 method: 'DELETE',
             });
             if (res.ok) {
                 fetchGalleries();
             } else {
-                alert('Failed to delete gallery');
+                const errData = await res.json().catch(() => ({}));
+                alert(`Failed to delete gallery: ${errData.error || res.statusText}`);
             }
         } catch (error) {
             console.error('Error deleting:', error);
+            alert('An error occurred while deleting the gallery');
+        } finally {
+            setShowDeleteConfirm(false);
+            setItemToDelete(null);
         }
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (submitting) return; // Prevent double clicks
+
+        setSubmitting(true);
         try {
             const formData = new FormData();
             formData.append('title', title);
@@ -91,8 +108,8 @@ export default function AdminGallery() {
             });
 
             const url = editingId
-                ? `${process.env.NEXT_PUBLIC_API_URL}/admin/events/${editingId}`
-                : `${process.env.NEXT_PUBLIC_API_URL}/admin/events`;
+                ? `/api/admin/events/${editingId}`
+                : '/api/admin/events';
 
             const method = editingId ? 'PUT' : 'POST';
 
@@ -112,6 +129,8 @@ export default function AdminGallery() {
         } catch (error) {
             console.error('Error creating gallery:', error);
             alert('An error occurred while creating the gallery');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -205,6 +224,36 @@ export default function AdminGallery() {
                     </table>
                 </div>
             </div>
+
+            {/* Custom Delete Confirmation Modal */}
+            {showDeleteConfirm && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[60]">
+                    <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 text-center">
+                        <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i className="fas fa-exclamation-triangle text-2xl"></i>
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">Confirm Delete</h3>
+                        <p className="text-gray-500 mb-6">Are you sure you want to delete this gallery? All associated media will be removed. This action cannot be undone.</p>
+                        <div className="flex justify-center space-x-4">
+                            <button
+                                onClick={() => {
+                                    setShowDeleteConfirm(false);
+                                    setItemToDelete(null);
+                                }}
+                                className="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg transition-colors font-semibold"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={confirmDelete}
+                                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-semibold"
+                            >
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {showModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 overflow-y-auto">
@@ -324,9 +373,10 @@ export default function AdminGallery() {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="bg-familyhub-orange hover:bg-orange-600 text-white font-bold py-2 px-4 rounded transition-colors"
+                                    disabled={submitting}
+                                    className={`${submitting ? 'bg-gray-400 cursor-not-allowed' : 'bg-familyhub-orange hover:bg-orange-600'} text-white font-bold py-2 px-4 rounded transition-colors`}
                                 >
-                                    {editingId ? 'Update Album' : 'Create Album'}
+                                    {submitting ? 'Please wait...' : (editingId ? 'Update Album' : 'Create Album')}
                                 </button>
                             </div>
                         </form>

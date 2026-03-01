@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 
 interface Event {
-    id: number;
+    id: string; // Live site uses Firestore string IDs
     title: string;
     date: string;
     category: number;
@@ -16,6 +16,8 @@ export default function AdminEvents() {
     const [events, setEvents] = useState<Event[]>([]);
     const [loading, setLoading] = useState(true);
     const [showModal, setShowModal] = useState(false);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [itemToDelete, setItemToDelete] = useState<string | null>(null);
     const [title, setTitle] = useState('');
     const [eventDate, setEventDate] = useState('');
     const [content, setContent] = useState('');
@@ -23,11 +25,12 @@ export default function AdminEvents() {
     const [category, setCategory] = useState('0');
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [currentImage, setCurrentImage] = useState('');
-    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState(false);
 
     const fetchEvents = async () => {
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/events`);
+            const res = await fetch('/api/admin/events');
             if (res.ok) {
                 const allEvents: Event[] = await res.json();
                 // Filter out Gallery events (category 1)
@@ -45,20 +48,31 @@ export default function AdminEvents() {
         fetchEvents();
     }, []);
 
-    const handleDelete = async (id: number) => {
-        if (!confirm('Are you sure you want to delete this event?')) return;
+    const handleDelete = async (id: string) => {
+        setItemToDelete(id);
+        setShowDeleteConfirm(true);
+    };
+
+    const confirmDelete = async () => {
+        if (!itemToDelete) return;
 
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/events/${id}`, {
+            const url = `/api/admin/events/${itemToDelete}`;
+            const res = await fetch(url, {
                 method: 'DELETE',
             });
             if (res.ok) {
                 fetchEvents();
             } else {
-                alert('Failed to delete event');
+                const errData = await res.json().catch(() => ({}));
+                alert(`Failed to delete event: ${errData.error || res.statusText}`);
             }
         } catch (error) {
             console.error('Error deleting:', error);
+            alert('An error occurred while deleting the event');
+        } finally {
+            setShowDeleteConfirm(false);
+            setItemToDelete(null);
         }
     };
 
@@ -85,6 +99,9 @@ export default function AdminEvents() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (submitting) return; // Prevent double clicks
+
+        setSubmitting(true);
         try {
             const formData = new FormData();
             formData.append('title', title);
@@ -96,8 +113,8 @@ export default function AdminEvents() {
             }
 
             const url = editingId
-                ? `${process.env.NEXT_PUBLIC_API_URL}/admin/events/${editingId}`
-                : `${process.env.NEXT_PUBLIC_API_URL}/admin/events`;
+                ? `/api/admin/events/${editingId}`
+                : '/api/admin/events';
 
             const method = editingId ? 'PUT' : 'POST';
 
@@ -110,10 +127,14 @@ export default function AdminEvents() {
                 resetForm();
                 fetchEvents();
             } else {
-                alert(`Failed to ${editingId ? 'update' : 'create'} event`);
+                const errData = await res.json();
+                alert(`Failed to ${editingId ? 'update' : 'create'} event: ${errData.error || 'Unknown error'}`);
             }
         } catch (error) {
             console.error('Error saving event:', error);
+            alert('An error occurred while saving the event');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -174,6 +195,36 @@ export default function AdminEvents() {
                     </tbody>
                 </table>
             </div>
+
+            {/* Custom Delete Confirmation Modal */}
+            {showDeleteConfirm && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[60]">
+                    <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 text-center">
+                        <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i className="fas fa-exclamation-triangle text-2xl"></i>
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">Confirm Delete</h3>
+                        <p className="text-gray-500 mb-6">Are you sure you want to delete this event? This action cannot be undone.</p>
+                        <div className="flex justify-center space-x-4">
+                            <button
+                                onClick={() => {
+                                    setShowDeleteConfirm(false);
+                                    setItemToDelete(null);
+                                }}
+                                className="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg transition-colors font-semibold"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={confirmDelete}
+                                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-semibold"
+                            >
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {showModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">

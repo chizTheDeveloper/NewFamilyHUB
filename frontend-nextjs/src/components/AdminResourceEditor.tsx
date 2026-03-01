@@ -54,7 +54,8 @@ export default function AdminResourceEditorClient() {
     useEffect(() => {
         const fetchContent = async () => {
             try {
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/pages/${slug}`);
+                const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+                const res = await fetch(`${baseUrl}/admin/pages/${slug}`);
                 if (res.ok) {
                     const data = await res.json();
                     setPageData(data);
@@ -111,7 +112,8 @@ export default function AdminResourceEditorClient() {
                 formData.append('remove_attachments', url);
             });
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/pages/${slug}`, {
+            const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+            const res = await fetch(`${baseUrl}/admin/pages/${slug}`, {
                 method: 'POST',
                 body: formData,
             });

@@ -19,10 +19,10 @@ export default function EventGalleryClient({ events, totalEvents }) {
   const filteredEvents = useMemo(() => {
     return events.filter(event => {
       const matchesSearch = event.event_title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           event.description?.toLowerCase().includes(searchTerm.toLowerCase());
+        event.description?.toLowerCase().includes(searchTerm.toLowerCase());
       const eventCategory = event.category || 'General';
       const matchesCategory = categoryFilter === '' || eventCategory === categoryFilter;
-      
+
       return matchesSearch && matchesCategory;
     });
   }, [events, searchTerm, categoryFilter]);
@@ -53,10 +53,10 @@ export default function EventGalleryClient({ events, totalEvents }) {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-familyhub-orange focus:border-transparent"
               />
-              <svg 
-                className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" 
-                fill="none" 
-                stroke="currentColor" 
+              <svg
+                className="absolute left-3 top-2.5 h-5 w-5 text-gray-400"
+                fill="none"
+                stroke="currentColor"
                 viewBox="0 0 24 24"
               >
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -97,7 +97,7 @@ export default function EventGalleryClient({ events, totalEvents }) {
 
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
                 {filteredEvents.map((event) => (
-                  <Link key={event.id} href={`/event-gallery/${event.id}`} className="group block">
+                  <Link key={event.id} href={`/event-gallery/detail?id=${event.id}`} className="group block">
                     <div className="bg-white rounded-lg shadow-md overflow-hidden transition-transform duration-300 hover:scale-105 hover:shadow-lg">
                       {/* Cover Image */}
                       <div className="relative h-64">
@@ -116,7 +116,7 @@ export default function EventGalleryClient({ events, totalEvents }) {
                             </svg>
                           </div>
                         )}
-                        
+
                         {/* Category Badge */}
                         {event.category && (
                           <div className="absolute top-3 left-3">
@@ -133,7 +133,7 @@ export default function EventGalleryClient({ events, totalEvents }) {
                           </div>
                         )}
                       </div>
-                      
+
                       <div className="p-6">
                         {/* Date */}
                         {event.event_date && (
@@ -153,18 +153,18 @@ export default function EventGalleryClient({ events, totalEvents }) {
                             {event.description}
                           </p>
                         )}
-                        
+
                         <div className="flex items-center justify-between">
                           <span className="text-familyhub-orange font-semibold text-sm">
                             {event.event_images ? event.event_images.length : 0} Photo{event.event_images && event.event_images.length !== 1 ? 's' : ''}
                           </span>
-                          
+
                           <div className="flex items-center text-familyhub-orange font-medium text-sm">
                             <span>View Gallery</span>
-                            <svg 
-                              className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1" 
-                              fill="none" 
-                              stroke="currentColor" 
+                            <svg
+                              className="w-4 h-4 ml-1 transition-transform group-hover:translate-x-1"
+                              fill="none"
+                              stroke="currentColor"
                               viewBox="0 0 24 24"
                             >
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />

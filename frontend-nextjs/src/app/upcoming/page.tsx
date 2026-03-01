@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import EventCard from '@/components/EventCard';
 import FeaturedEvent from '@/components/FeaturedEvent';
-import { type Event } from '@/lib/api';
+import { apiService, type Event } from '@/lib/api';
 
 export default function UpcomingEventsPage() {
   const [featuredEvent, setFeaturedEvent] = useState<Event | null>(null);
@@ -14,13 +14,7 @@ export default function UpcomingEventsPage() {
   useEffect(() => {
     async function fetchEvents() {
       try {
-        const response = await fetch('/api/events');
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch events');
-        }
-
-        const allEvents: Event[] = await response.json();
+        const allEvents = await apiService.getEvents();
 
         // Process events: filter past events and sort chronologically
         // Process events: filter past events and sort chronologically

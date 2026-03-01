@@ -1,35 +1,43 @@
+'use client';
+
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Metadata } from "next";
 import { apiService, type GalleryEvent } from "@/lib/api";
-import { handleApiError } from "@/lib/utils";
 import { getGalleryData as getLocalGalleryData } from "@/lib/data";
 import EventGalleryClient from "@/components/EventGalleryClient";
 
-export const metadata: Metadata = {
-  title: "Event Gallery",
-  description: "Browse photos from The FamilyHUB Foundation's events and see our community in action.",
-};
+export default function EventGallery() {
+  const [galleryData, setGalleryData] = useState<Record<string, GalleryEvent>>({});
+  const [totalEvents, setTotalEvents] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
 
-// This page uses SSG for optimal SEO and performance
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const data = await apiService.getGallery();
+        setGalleryData(data.gallery_data || {});
+        setTotalEvents(data.total_events || 0);
+      } catch (error) {
+        console.log('API failed, using local gallery data');
+        const localData = getLocalGalleryData();
+        setGalleryData(localData.gallery_data as Record<string, GalleryEvent>);
+        setTotalEvents(localData.total_events);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
 
-async function getGalleryData(): Promise<{ gallery_data: Record<string, GalleryEvent>; total_events: number }> {
-  try {
-    // Try to get data from API first
-    return await apiService.getGallery();
-  } catch (error) {
-    // Fallback to local data if API fails
-    console.log('API failed, using local gallery data');
-    const localData = getLocalGalleryData();
-    return {
-      gallery_data: localData.gallery_data as Record<string, GalleryEvent>,
-      total_events: localData.total_events
-    };
+  const events = Object.values(galleryData);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-familyhub-orange"></div>
+      </div>
+    );
   }
-}
-
-export default async function EventGallery() {
-  const { gallery_data, total_events } = await getGalleryData();
-  const events = Object.values(gallery_data);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -44,7 +52,7 @@ export default async function EventGallery() {
       </section>
 
       {/* Gallery Section with Search and Filter */}
-      <EventGalleryClient events={events} totalEvents={total_events} />
+      <EventGalleryClient events={events} totalEvents={totalEvents} />
 
       {/* Call to Action */}
       <section className="py-20 bg-white">

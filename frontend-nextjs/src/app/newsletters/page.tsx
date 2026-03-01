@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import NewsletterCard from '@/components/NewsletterCard';
 import { Search, Mail, Filter } from 'lucide-react';
+import { apiService } from '@/lib/api';
 
 interface Newsletter {
   id: number;
@@ -29,16 +30,14 @@ export default function NewslettersPage() {
   React.useEffect(() => {
     const fetchNewsletters = async () => {
       try {
-        const response = await fetch('/api/newsletters');
-        if (response.ok) {
-          const data = await response.json();
-          // Add default category since backend doesn't have it
-          const enhancedData = data.map((item: any) => ({
-            ...item,
-            category: 'Community' // Default category
-          }));
-          setNewsletters(enhancedData);
-        }
+        const data = await apiService.getNewsletters();
+        const items = data.newsletters || [];
+        // Add default category since backend doesn't have it
+        const enhancedData = items.map((item: any) => ({
+          ...item,
+          category: 'Community' // Default category
+        }));
+        setNewsletters(enhancedData);
       } catch (error) {
         console.error('Error fetching newsletters:', error);
       } finally {

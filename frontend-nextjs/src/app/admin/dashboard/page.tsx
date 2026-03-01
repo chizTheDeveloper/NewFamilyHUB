@@ -16,6 +16,7 @@ export default function AdminDashboard() {
     useEffect(() => {
         const fetchStats = async () => {
             try {
+                const baseUrl = process.env.NEXT_PUBLIC_API_URL;
                 const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/stats`);
                 if (res.ok) {
                     const data = await res.json();

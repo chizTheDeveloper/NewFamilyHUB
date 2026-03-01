@@ -15,6 +15,7 @@ export default function AdminLogin() {
     setError('');
 
     try {
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL;
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -58,7 +59,7 @@ export default function AdminLogin() {
 
         <form onSubmit={handleLogin}>
           <div className="mb-4">
-            <label className="block text-gray-700 text-sm font-bold mb-2">Username (Optional)</label>
+            <label className="block text-gray-700 text-sm font-bold mb-2">Username</label>
             <input
               type="text"
               value={username}
@@ -67,7 +68,7 @@ export default function AdminLogin() {
             />
           </div>
           <div className="mb-6">
-            <label className="block text-gray-700 text-sm font-bold mb-2">Password (Optional)</label>
+            <label className="block text-gray-700 text-sm font-bold mb-2">Password</label>
             <input
               type="password"
               value={password}
@@ -79,7 +80,7 @@ export default function AdminLogin() {
             type="submit"
             className="bg-familyhub-orange hover:bg-orange-600 text-white font-bold py-2 px-4 rounded w-full focus:outline-none focus:shadow-outline transition-colors"
           >
-            Sign In (Bypass)
+            Sign In
           </button>
         </form>
       </div>

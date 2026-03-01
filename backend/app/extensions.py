@@ -9,30 +9,43 @@ from dotenv import find_dotenv, load_dotenv
 # Load environment variables
 load_dotenv(find_dotenv())
 
-# Initialize Firebase only if credentials are available
+# Initialize Firebase only if credentials are available or in ADC mode
 key_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
 bucket = None
+# Correct bucket name for this project
+bucket_name = "familyhub-76918.firebasestorage.app"
 
-if key_path and os.path.exists(key_path):
-    print(f"Initializing Firebase with key: {key_path}")
+print(f"DEBUG: GOOGLE_APPLICATION_CREDENTIALS={key_path}")
+if not firebase_admin._apps:
     try:
-        if not firebase_admin._apps:
-            print("Calling initialize_app...")
+        if key_path and os.path.exists(key_path):
+            print(f"Initializing Firebase with key: {key_path}")
             cred = credentials.Certificate(key_path)
-            firebase_admin.initialize_app(cred, {
-                "storageBucket": "familyhub-76918.firebasestorage.app"
+            firebase_admin.initialize_app(cred, options={
+                "storageBucket": bucket_name
             })
-            print("Firebase initialized successfully")
         else:
-            print("Firebase already initialized.")
-        bucket = storage.bucket()
+            print("Firebase credentials key file not found - trying Application Default Credentials")
+            firebase_admin.initialize_app(options={
+                "storageBucket": bucket_name
+            })
+        print("Firebase initialized successfully")
     except Exception as e:
         print(f"Firebase initialization failed: {e}")
         import traceback
         traceback.print_exc()
-        bucket = None
 else:
-    print("Firebase credentials not found - running without Firebase storage")
+    print("Firebase already initialized.")
+
+# Always try to get the bucket, and ensure it uses the correct name if it wasn't set
+try:
+    if firebase_admin._apps:
+        # If bucket was not set during initial initialize_app, we specify it here
+        bucket = storage.bucket(bucket_name)
+        print(f"Connected to storage bucket: {bucket_name}")
+except Exception as e:
+    print(f"Failed to get storage bucket: {e}")
+    bucket = None
 
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -40,4 +53,17 @@ from flask_limiter.util import get_remote_address
 db = SQLAlchemy()
 migrate = Migrate()
 mail   = Mail()
-limiter = Limiter(key_func=get_remote_address)
+
+# Initialize limiter with in-memory storage explicitly for Cloud Run compatibility
+try:
+    limiter = Limiter(
+        key_func=get_remote_address,
+        storage_uri="memory://",
+    )
+except Exception as e:
+    print(f"Limiter initialization failed: {e}")
+    # Fallback to no-op limiter or simple object if it fails
+    class MockLimiter:
+        def init_app(self, app): pass
+        def limit(self, *args, **kwargs): return lambda x: x
+    limiter = MockLimiter()

@@ -30,9 +30,13 @@ export default function Careers() {
         const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/pages/careers`);
         if (res.ok) {
           const data = await res.json();
-          if (data.structured_data) {
+          if (data && typeof data.structured_data === 'object' && data.structured_data !== null) {
             setVolunteerPositions(data.structured_data.volunteer_positions || []);
             setCommitteePositions(data.structured_data.committee_positions || []);
+          } else {
+            // Fallback if data is missing or wrong type
+            setVolunteerPositions([]);
+            setCommitteePositions([]);
           }
         }
       } catch (error) {

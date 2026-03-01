@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { getImageUrl } from '@/lib/utils';
 
@@ -44,7 +44,7 @@ export default function EventDetailClient({ event }) {
   };
 
   // Add keyboard event listener
-  useState(() => {
+  useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [lightboxOpen, currentImageIndex]);
@@ -68,8 +68,8 @@ export default function EventDetailClient({ event }) {
               <button
                 onClick={() => setActiveTab('photos')}
                 className={`px-6 py-3 rounded-md font-medium transition-colors ${activeTab === 'photos'
-                    ? 'bg-familyhub-orange text-white'
-                    : 'text-gray-600 hover:text-familyhub-orange'
+                  ? 'bg-familyhub-orange text-white'
+                  : 'text-gray-600 hover:text-familyhub-orange'
                   }`}
               >
                 Photos ({photos.length})
@@ -77,8 +77,8 @@ export default function EventDetailClient({ event }) {
               <button
                 onClick={() => setActiveTab('videos')}
                 className={`px-6 py-3 rounded-md font-medium transition-colors ${activeTab === 'videos'
-                    ? 'bg-familyhub-orange text-white'
-                    : 'text-gray-600 hover:text-familyhub-orange'
+                  ? 'bg-familyhub-orange text-white'
+                  : 'text-gray-600 hover:text-familyhub-orange'
                   }`}
               >
                 Videos ({allVideos.length})

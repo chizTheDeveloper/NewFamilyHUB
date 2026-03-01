@@ -8,9 +8,9 @@ API_KEY = os.getenv("FIREBASE_API_KEY")
 
 firebaseConfig = {
   "apiKey": API_KEY,
-  "authDomain": "familyhubfoundation-d3220.firebaseapp.com",
-  "projectId": "familyhubfoundation-d3220",
-  "storageBucket": "familyhubfoundation-d3220.firebasestorage.app",
+  "authDomain": "familyhub-76918.firebaseapp.com",
+  "projectId": "familyhub-76918",
+  "storageBucket": "familyhub-76918.firebasestorage.app",
   "messagingSenderId": "74378086743",
   "appId": "1:74378086743:web:8cca8322cffef9480a9612",
   "measurementId": "G-68M3MPNV5R",

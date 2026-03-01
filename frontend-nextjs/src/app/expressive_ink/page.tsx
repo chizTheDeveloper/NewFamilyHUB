@@ -1,26 +1,36 @@
+'use client';
+
+import { useState, useEffect } from "react";
 import Image from "next/image";
-import { Metadata } from "next";
 import { apiService, type Nugget } from "@/lib/api";
-import { handleApiError, formatDate, stripTags } from "@/lib/utils";
+import { formatDate, stripTags } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Expressive Ink",
-  description: "Explore creative writing and storytelling through our Expressive Ink program, designed to support mental health and emotional well-being of teenagers.",
-};
+export default function ExpressiveInk() {
+  const [nuggets, setNuggets] = useState<Nugget[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-// This page uses SSG with revalidation for optimal SEO and performance
- // Revalidate every hour
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const data = await apiService.getNuggets();
+        setNuggets(data || []);
+      } catch (error) {
+        console.error('Error fetching nuggets:', error);
+        setNuggets([]);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
 
-async function getNuggets(): Promise<Nugget[]> {
-  try {
-    return await apiService.getNuggets();
-  } catch (error) {
-    return handleApiError(error, []);
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-familyhub-orange"></div>
+      </div>
+    );
   }
-}
-
-export default async function ExpressiveInk() {
-  const nuggets = await getNuggets();
 
   return (
     <div className="min-h-screen bg-gray-50">

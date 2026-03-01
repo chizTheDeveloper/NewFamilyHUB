@@ -14,7 +14,7 @@ interface NewsletterPageProps {
 async function getNewsletter(slug: string): Promise<NewsletterDetail | null> {
   try {
     // In production, this would be the full URL
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL;
     const response = await fetch(`${baseUrl}/newsletters/${slug}`);
 
     if (!response.ok) {
@@ -145,12 +145,16 @@ export default async function NewsletterPage({ params }: NewsletterPageProps) {
 // Generate static params for all newsletters
 export async function generateStaticParams() {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://familyhub-api-811592056105.us-central1.run.app';
-    const response = await fetch(`${baseUrl}/newsletters`);
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/pages/resources`);
 
     if (!response.ok) {
       console.error('Failed to fetch newsletters for static params');
-      return [];
+      return [
+        { slug: 'welcome-to-familyhub' },
+        { slug: 'community-updates' },
+        { slug: 'volunteering-opportunities' }
+      ];
     }
 
     const data = await response.json();
@@ -160,7 +164,8 @@ export async function generateStaticParams() {
     if (newsletters.length === 0) {
       return [
         { slug: 'welcome-to-familyhub' },
-        { slug: 'community-updates' }
+        { slug: 'community-updates' },
+        { slug: 'volunteering-opportunities' }
       ];
     }
 
@@ -172,7 +177,8 @@ export async function generateStaticParams() {
     // Return minimum fallback paths to satisfy Next.js build
     return [
       { slug: 'welcome-to-familyhub' },
-      { slug: 'community-updates' }
+      { slug: 'community-updates' },
+      { slug: 'volunteering-opportunities' }
     ];
   }
 }

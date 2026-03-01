@@ -61,7 +61,7 @@ const Header = () => {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden lg:flex items-center space-x-6 whitespace-nowrap absolute left-1/2 transform -translate-x-1/2">
+        <nav className="hidden lg:flex flex-1 justify-center items-center space-x-4 xl:space-x-6">
           <Link
             href="/"
             className={`text-white px-4 py-2 rounded transition-colors font-medium ${isActive('/') ? 'bg-black bg-opacity-20' : 'hover:bg-black hover:bg-opacity-20'

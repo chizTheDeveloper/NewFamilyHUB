@@ -157,12 +157,15 @@ def get_events():
             processed.append({
                 'id': doc.id,
                 'title': event.get('title'),
-                'content': clean_content,
+                'content': event.get('content', ""),
+                'summary': clean_content[:200] + ('...' if len(clean_content) > 200 else ''),
+                'date': event_date.strftime('%Y-%m-%d'),
                 'event_date': event_date.strftime('%Y-%m-%d'),
                 'event_time': event_date.strftime('%H:%M'),
-                'location': 'FamilyHUB Foundation',
+                'location': event.get('location', 'FamilyHUB Foundation'),
                 'is_upcoming': is_upcoming,
                 'image': event.get('image'),
+                'event_category': event.get('event_category', 0),
                 'formatted_date': event_date.strftime('%B %d, %Y'),
                 'day_ordinal': ordinal(event_date.day)
             })
@@ -175,12 +178,15 @@ def get_events():
             processed.append({
                 'id': event.id,
                 'title': event.title,
-                'content': clean_content,
+                'content': event.content or "",
+                'summary': clean_content[:200] + ('...' if len(clean_content) > 200 else ''),
+                'date': event.event_date.strftime('%Y-%m-%d'),
                 'event_date': event.event_date.strftime('%Y-%m-%d'),
                 'event_time': event.event_date.strftime('%H:%M'),
-                'location': 'FamilyHUB Foundation',
+                'location': event.location or 'FamilyHUB Foundation',
                 'is_upcoming': is_upcoming,
                 'image': event.image,
+                'event_category': event.event_category,
                 'formatted_date': event.event_date.strftime('%B %d, %Y'),
                 'day_ordinal': ordinal(event.event_date.day)
             })
@@ -194,58 +200,167 @@ def get_events():
 @cross_origin()
 def get_gallery():
     """Get gallery events with images"""
+    use_fs = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     event_data = {}
     
-    # Only fetch events that have gallery images (event_category = 1)
-    events = Event.query.filter_by(event_category=1).all()
-    
-    for event in events:
-        if not event.event_image_urls:
-            continue  # Skip if there are no images
+    if use_fs:
+        docs = firestore_service.get_all('events')
+        print("DEBUG: Fetching gallery documents from Firestore...")
+        for doc in docs:
+            event = doc.to_dict()
+            cat = event.get('category', 0)
+            title = event.get('title', 'Unknown')
+            image_urls = event.get('event_image_urls', [])
+            
+            print(f"DEBUG: Checking event '{title}' (ID: {doc.id}) - Category: {cat}, Images: {len(image_urls) if image_urls else 0}")
+            
+            # Filter for category 1 (Gallery items)
+            try:
+                if int(cat) != 1:
+                    print(f"DEBUG: Skipping '{title}' - Category {cat} != 1")
+                    continue
+            except (ValueError, TypeError):
+                print(f"DEBUG: Skipping '{title}' - Invalid category {cat}")
+                continue
+                
+            if not image_urls:
+                print(f"DEBUG: Skipping '{title}' - No image URLs")
+                continue
+                
+            # Use doc.id as the key to avoid folder name issues
+            event_data[doc.id] = {
+                "id": doc.id,
+                "event_title": title,
+                "event_images": image_urls,
+                "category": "Gallery",
+                "description": strip_tags(event.get('content', '')),
+                "event_date": event.get('event_date')
+            }
+            print(f"DEBUG: Added '{title}' to gallery data")
+        print(f"DEBUG: Final gallery count: {len(event_data)}")
+    else:
+        # Only fetch events that have gallery images (event_category = 1)
+        events = Event.query.filter_by(event_category=1).all()
         
-        # Extract and format a clean title
-        folder_name = event.image.split('/')[1] if '/' in event.image else event.image
-        title_parts = folder_name.split('_')
-        clean_title = ' '.join(word.capitalize() for word in title_parts)
-        
-        event_data[folder_name] = {
-            "id": event.id,
-            "event_title": event.title,
-            "event_images": event.event_image_urls
-        }
+        for event in events:
+            if not event.event_image_urls:
+                continue  # Skip if there are no images
+            
+            # Extract and format a clean title
+            folder_name = event.image.split('/')[1] if '/' in event.image else event.image
+            
+            event_data[folder_name] = {
+                "id": event.id,
+                "event_title": event.title,
+                "event_images": event.event_image_urls,
+                "category": "Gallery",
+                "description": strip_tags(event.content) if event.content else "",
+                "event_date": event.event_date.strftime('%Y-%m-%d')
+            }
     
     return jsonify({
         'gallery_data': event_data,
         'total_events': len(event_data)
     })
 
-@api_bp.route("/gallery/<int:id>")
+@api_bp.route("/gallery/<string:id>")
 @cross_origin()
 def get_event_images(id):
-    """Get images for a specific event"""
-    event = Event.query.get_or_404(id)
+    """Get images for a specific event by ID or folder name"""
+    use_fs = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
-    # Extract and format a clean title
-    folder_name = event.image.split('/')[1] if '/' in event.image else event.image
-    title_parts = folder_name.split('_')
-    clean_title = ' '.join(word.capitalize() for word in title_parts)
-    
-    event_data = {
-        "id": event.id,
-        "event_title": event.title,
-        "event_images": event.event_image_urls or [],
-        "title": event.title,
-        "content": event.content
-    }
+    if use_fs:
+        doc = firestore_service.get_document('events', id)
+        if not doc.exists:
+            abort(404)
+        event = doc.to_dict()
+        event_data = {
+            "id": id,
+            "event_title": event.get('title'),
+            "event_images": event.get('event_image_urls', []),
+            "title": event.get('title'),
+            "content": event.get('content')
+        }
+    else:
+        # Handle the int/string ID ambiguity in SQLite
+        try:
+            event = Event.query.get(int(id))
+            if not event:
+                # Try folder name fallback
+                event = Event.query.filter(
+                    (Event.image == id) | 
+                    (Event.image.like(f"%/{id}%"))
+                ).first_or_404()
+        except ValueError:
+            # Not an int, try folder name
+            event = Event.query.filter(
+                (Event.image == id) | 
+                (Event.image.like(f"%/{id}%"))
+            ).first_or_404()
+        
+        event_data = {
+            "id": event.id,
+            "event_title": event.title,
+            "event_images": event.event_image_urls or [],
+            "title": event.title,
+            "content": event.content
+        }
     
     return jsonify(event_data)
 
 @api_bp.route('/newsletters')
+@api_bp.route('/newsletters/<string:slug>')
 @cross_origin()
-def get_newsletters():
-    """Get latest newsletters"""
+def get_newsletters(slug=None):
+    """Get newsletters or a single newsletter by edition/slug"""
     use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
+    if slug:
+        # Fetch single newsletter
+        if use_firestore:
+            # Try by ID first, then by edition (slug)
+            doc = firestore_service.get_document('newsletters', slug)
+            if not doc.exists:
+                docs = firestore_service.get_all('newsletters')
+                for d in docs:
+                    if d.to_dict().get('edition') == slug:
+                        doc = d
+                        break
+            
+            if not doc or not doc.exists:
+                abort(404)
+            
+            nl = doc.to_dict()
+            return jsonify({
+                'id': doc.id,
+                'title': nl.get('title'),
+                'edition': nl.get('edition'),
+                'publication_date': nl.get('created_at').strftime('%Y-%m-%d') if hasattr(nl.get('created_at'), 'strftime') else nl.get('created_at'),
+                'category': 'Community', # Default category
+                'thumbnail': nl.get('image_url'),
+                'contentHtml': nl.get('description', ''),
+                'download_url': nl.get('image_url')
+            })
+        else:
+            # SQLite: edition is unique and used as slug
+            nl = Newsletter.query.filter_by(edition=slug).first()
+            if not nl:
+                nl = Newsletter.query.get(slug) # Try ID
+            
+            if not nl:
+                abort(404)
+                
+            return jsonify({
+                'id': nl.id,
+                'title': nl.title,
+                'edition': nl.edition,
+                'publication_date': nl.created_at.strftime('%Y-%m-%d'),
+                'category': 'Community',
+                'thumbnail': nl.image_url,
+                'contentHtml': nl.description,
+                'download_url': nl.image_url
+            })
+
     if use_firestore:
         docs = firestore_service.get_all('newsletters', order_by='edition', descending=True, limit=10)
         items = []
@@ -266,6 +381,7 @@ def get_newsletters():
             
             items.append({
                 'id': doc.id,
+                'slug': edition,
                 'title': nl.get('title'),
                 'edition': edition,
                 'display_date': display_date,
@@ -296,6 +412,7 @@ def get_newsletters():
             
             items.append({
                 'id': nl.id,
+                'slug': nl.edition,
                 'title': nl.title,
                 'edition': nl.edition,
                 'display_date': display_date,
@@ -311,11 +428,51 @@ def get_newsletters():
     })
 
 @api_bp.route('/nuggets')
+@api_bp.route('/blog/posts')
+@api_bp.route('/blog/posts/<string:slug>')
 @cross_origin()
-def get_nuggets():
-    """Get expressive ink nuggets"""
+def get_nuggets(slug=None):
+    """Get expressive ink nuggets / blog posts"""
     use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
+    if slug:
+        # Fetch single nugget by slug (derived from title)
+        if use_firestore:
+            docs = firestore_service.get_all('nuggets')
+            for doc in docs:
+                n = doc.to_dict()
+                # Simple slugification for comparison
+                item_slug = n.get('title', '').lower().replace(' ', '-')
+                if item_slug == slug or doc.id == slug:
+                    return jsonify({
+                        'id': doc.id,
+                        'title': n.get('title'),
+                        'slug': item_slug,
+                        'summary': strip_tags(n.get('content', ''))[:200],
+                        'author': 'FamilyHUB Team',
+                        'publication_date': datetime.now().isoformat(),
+                        'feature_image_url': n.get('image_url'),
+                        'content': n.get('content')
+                    })
+            abort(404)
+        else:
+            # SQLite slug check
+            raw = Nugget.query.all()
+            for n in raw:
+                item_slug = n.title.lower().replace(' ', '-')
+                if item_slug == slug or str(n.id) == slug:
+                    return jsonify({
+                        'id': n.id,
+                        'title': n.title,
+                        'slug': item_slug,
+                        'summary': strip_tags(n.content)[:200],
+                        'author': 'FamilyHUB Team',
+                        'publication_date': datetime.now().isoformat(),
+                        'feature_image_url': n.image_url,
+                        'content': n.content
+                    })
+            abort(404)
+
     if use_firestore:
         docs = firestore_service.get_all('nuggets', order_by='id', descending=True)
         nuggets = []
@@ -323,15 +480,21 @@ def get_nuggets():
             n = doc.to_dict()
             img = n.get('image_url')
             if not img:
-                img = 'https://firebasestorage.googleapis.com/v0/b/familyhubfoundation-d3220.firebasestorage.app/o/Events%2Ffhub.jpg?alt=media&token=eeeacaa7-09a7-4d4a-bc7c-567bba285f77'
+                img = 'https://firebasestorage.googleapis.com/v0/b/familyhub-76918.firebasestorage.app/o/Events%2Ffhub.jpg?alt=media&token=eeeacaa7-09a7-4d4a-bc7c-567bba285f77'
             
             full = strip_tags(n.get('content', ""))
             short = (full[:120] + '...') if len(full) > 120 else full
+            item_slug = n.get('title', '').lower().replace(' ', '-')
             
             nuggets.append({
                 'id': doc.id,
+                'slug': item_slug,
                 'title': n.get('title'),
                 'image': img,
+                'feature_image_url': img,
+                'summary': short,
+                'author': 'FamilyHUB Team',
+                'publication_date': datetime.now().isoformat(),
                 'full_content': full,
                 'truncated': short,
                 'content': n.get('content')
@@ -342,27 +505,27 @@ def get_nuggets():
         for n in raw:
             img = n.image_url
             if not img:
-                img = 'https://firebasestorage.googleapis.com/v0/b/familyhubfoundation-d3220.firebasestorage.app/o/Events%2Ffhub.jpg?alt=media&token=eeeacaa7-09a7-4d4a-bc7c-567bba285f77'
+                img = 'https://firebasestorage.googleapis.com/v0/b/familyhub-76918.appspot.com/o/Events%2Ffhub.jpg?alt=media&token=eeeacaa7-09a7-4d4a-bc7c-567bba285f77'
             
             full = strip_tags(n.content)
-            if len(full) > 120:
-                short = full[:120] + '...'
-            else:
-                short = full
+            short = (full[:120] + '...') if len(full) > 120 else full
+            item_slug = n.title.lower().replace(' ', '-')
             
             nuggets.append({
                 'id': n.id,
+                'slug': item_slug,
                 'title': n.title,
                 'image': img,
+                'feature_image_url': img,
+                'summary': short,
+                'author': 'FamilyHUB Team',
+                'publication_date': datetime.now().isoformat(),
                 'full_content': full,
                 'truncated': short,
                 'content': n.content
             })
     
-    return jsonify({
-        'nuggets': nuggets,
-        'total': len(nuggets)
-    })
+    return jsonify(nuggets)
 
 @api_bp.route('/focus-groups')
 @cross_origin()
@@ -469,7 +632,7 @@ def get_page_content(page_name):
                     'title': data.get('title'),
                     'content': data.get('content'),
                     'attachments': data.get('attachments', []),
-                    'structured_data': data.get('structured_data', [])
+                    'structured_data': data.get('structured_data', {})
                 }
                 break
     else:
@@ -480,7 +643,7 @@ def get_page_content(page_name):
                 'title': page.title,
                 'content': page.content,
                 'attachments': page.attachments or [],
-                'structured_data': page.structured_data or []
+                'structured_data': page.structured_data or {}
             }
     
     if not page_data:
@@ -489,7 +652,7 @@ def get_page_content(page_name):
             'title': page_name.replace('-', ' ').title(),
             'content': '',
             'attachments': [],
-            'structured_data': []
+            'structured_data': {}
         })
     
     return jsonify(page_data)
