@@ -334,7 +334,7 @@ def list_blogs():
     use_firestore = os.getenv("USE_FIRESTORE", "false").lower() == "true"
     
     if use_firestore:
-        docs = firestore_service.get_all('nuggets', order_by='id', descending=True)
+        docs = firestore_service.get_all('nuggets', order_by='created_at', descending=True)
         blogs_data = [{
             'id': doc.id,
             'title': b.get('title'),
@@ -365,7 +365,8 @@ def create_blog():
                 'title': title,
                 'content': content,
                 'image': saved_path if saved_path else image_url,
-                'image_url': saved_path if saved_path else image_url
+                'image_url': saved_path if saved_path else image_url,
+                'created_at': datetime.utcnow().isoformat()
             }
             doc_id = firestore_service.add_document('nuggets', blog_data)
             return jsonify({'message': 'Blog post created', 'id': doc_id}), 201
